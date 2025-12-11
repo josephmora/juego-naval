@@ -1,8 +1,8 @@
-package com.cvc.batalla_naval.view;
+package com.cvc.batalla_naval.view.components;
 
-import com.battleship.model.CellState;
-import com.battleship.model.Orientation;
-import com.battleship.model.ShipType;
+import com.cvc.batalla_naval.Model.CellState;
+import com.cvc.batalla_naval.Model.Orientation;
+import com.cvc.batalla_naval.Model.ShipType;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.*;

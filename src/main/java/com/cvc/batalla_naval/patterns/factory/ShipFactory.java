@@ -1,6 +1,6 @@
 package com.cvc.batalla_naval.patterns.factory;
 
-import com.battleship.model.*;
+import com.cvc.batalla_naval.Model.*;
 
 /**
  * Factory interface for creating ships.

@@ -12,10 +12,10 @@ import java.util.Objects;
 public class Main extends Application {
     @Override
     public void start(Stage primaryStage) throws Exception {
-        Parent root = FXMLLoader.load(Objects.requireNonNull(getClass().getResource("/com/resources/cvc/batalla_naval/view/main.fxml")));
+        Parent root = FXMLLoader.load(Objects.requireNonNull(getClass().getResource("/com/cvc/batalla_naval/view/main.fxml")));
         primaryStage.setTitle("Batalla Naval");
         primaryStage.setScene(new Scene(root, 800, 600));
-        primaryStage.getIcons().add(new Image(Objects.requireNonNull(getClass().getResourceAsStream("/images/barcoIcono.png"))));
+        primaryStage.getIcons().add(new Image(Objects.requireNonNull(getClass().getResourceAsStream("/com/cvc/batalla_naval/images/barcoIcono.png"))));
         primaryStage.show();
     }
 

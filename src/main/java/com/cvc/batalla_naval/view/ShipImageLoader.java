@@ -63,10 +63,10 @@ public class ShipImageLoader {
 
     private static String getBasePath(Ship.Type type, String orientation, String damageState) {
         return switch (type) {
-            case PORTAAVIONES -> "/images/portavion_" + orientation + "_" + damageState;
-            case SUBMARINO -> "/images/submarino_" + orientation + "_" + damageState;
-            case DESTRUCTOR -> "/images/destructor_" + orientation + "_" + damageState;
-            case FRAGATA -> "/images/fragata_" + orientation + "_" + damageState;
+            case PORTAAVIONES -> "/com/cvc/batalla_naval/images/portavion_" + orientation + "_" + damageState;
+            case SUBMARINO -> "/com/cvc/batalla_naval/images/submarino_" + orientation + "_" + damageState;
+            case DESTRUCTOR -> "/com/cvc/batalla_naval/images/destructor_" + orientation + "_" + damageState;
+            case FRAGATA -> "/com/cvc/batalla_naval/images/fragata_" + orientation + "_" + damageState;
         };
     }
 
@@ -101,14 +101,14 @@ public class ShipImageLoader {
     }
 
     public static Image getWaterImage() {
-        return loadImage("/images/agua.png");
+        return loadImage("/com/cvc/batalla_naval/images/agua.png");
     }
 
     public static Image getHitMarker() {
-        return loadImage("/images/tocado.png");
+        return loadImage("/com/cvc/batalla_naval/images/tocado.png");
     }
 
     public static Image getSunkMarker() {
-        return loadImage("/images/hundido.png");
+        return loadImage("/com/cvc/batalla_naval/images/hundido.png");
     }
 }

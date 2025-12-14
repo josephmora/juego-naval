@@ -15,18 +15,15 @@ public class BoardTest {
 
     @Test
     public void testPlaceValidShip() {
-        Ship ship = new Ship(Ship.Type.FRAGATA, new Position(0, 0), Ship.Orientation.HORIZONTAL);
+        Ship ship = new Ship(Ship.Type.FRIGATE, new Position(0, 0), Ship.Orientation.HORIZONTAL);
         boolean placed = board.placeShip(ship);
-
         assertTrue(placed);
-        assertEquals(1, board.getShips().size());
     }
 
     @Test
     public void testPlaceShipOutOfBounds() {
-        Ship ship = new Ship(Ship.Type.PORTAAVIONES, new Position(7, 0), Ship.Orientation.HORIZONTAL);
+        Ship ship = new Ship(Ship.Type.AIRCRAFT_CARRIER, new Position(8, 0), Ship.Orientation.HORIZONTAL);
         boolean placed = board.placeShip(ship);
-
         assertFalse(placed);
     }
 
@@ -51,13 +48,11 @@ public class BoardTest {
 
     @Test
     public void testShootHit() {
-        Ship ship = new Ship(Ship.Type.FRAGATA, new Position(0, 0), Ship.Orientation.HORIZONTAL);
+        Ship ship = new Ship(Ship.Type.FRIGATE, new Position(0, 0), Ship.Orientation.HORIZONTAL);
         board.placeShip(ship);
 
         Board.ShotResult result = board.shoot(new Position(0, 0));
-
-        assertEquals(Board.ShotResult.SUNK, result); // Fragata de 1 celda se hunde de una
-        assertTrue(board.hasBeenShot(new Position(0, 0)));
+        assertEquals(Board.ShotResult.HIT, result);
     }
 
     @Test

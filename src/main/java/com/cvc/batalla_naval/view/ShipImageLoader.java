@@ -20,10 +20,10 @@ public class ShipImageLoader {
     public static Pane createShipView(Ship ship, boolean damaged) {
         String orientation = ship.getOrientation() == Ship.Orientation.HORIZONTAL ? "H" : "V";
         String direction = getDirection(ship);
-        String damageState = damaged ? "D_I" : "LD";
+        String damageState = damaged ? "D_I" : "I_D";
 
         if (ship.getOrientation() == Ship.Orientation.VERTICAL) {
-            damageState = damaged ? "S_I" : "LS";
+            damageState = damaged ? "S_I" : "I_S";
         }
 
         String basePath = getBasePath(ship.getType(), orientation, damageState);
@@ -77,7 +77,7 @@ public class ShipImageLoader {
     private static String getDirection(Ship ship) {
         // Por defecto, asumimos izquierda-derecha o arriba-abajo
         // Se puede extender para determinar dirección basada en posición
-        return "LD";
+        return "I_D";
     }
 
     private static Image loadImage(String path) {

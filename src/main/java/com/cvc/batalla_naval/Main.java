@@ -21,7 +21,7 @@ public class Main extends Application {
 
         // Verificar algunas imágenes de barcos
         String[] testPaths = {
-                "/com/cvc/batalla_naval/images/portavion_H_LD/1.png",
+                "/com/cvc/batalla_naval/images/portavion_H_I_D/1.png",
                 "/com/cvc/batalla_naval/images/agua.png",
                 "/com/cvc/batalla_naval/images/tocado.png"
         };
@@ -33,8 +33,7 @@ public class Main extends Application {
 
         Parent root = FXMLLoader.load(Objects.requireNonNull(getClass().getResource("/com/cvc/batalla_naval/view/main.fxml")));
         primaryStage.setTitle("Batalla Naval");
-        primaryStage.setScene(new Scene(root, 800, 600));
-        primaryStage.getIcons().add(new Image(Objects.requireNonNull(getClass().getResourceAsStream(iconPath))));
+        primaryStage.setScene(new Scene(root, 600, 400));
         primaryStage.show();
     }
 

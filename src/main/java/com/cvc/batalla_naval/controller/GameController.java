@@ -3,18 +3,25 @@ package com.cvc.batalla_naval.controller;
 import com.cvc.batalla_naval.model.*;
 import com.cvc.batalla_naval.util.FileManager;
 import com.cvc.batalla_naval.util.GameTimer;
-import com.cvc.batalla_naval.view.BoardCell;
 import javafx.animation.PauseTransition;
-import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.StackPane;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.*;
 import javafx.util.Duration;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 public class GameController implements GameModel.GameListener {
+    private static final int CELL_SIZE = 40;
+
     @FXML private Label playerNameLabel;
     @FXML private Label scoreLabel;
     @FXML private Label turnLabel;
@@ -26,8 +33,8 @@ public class GameController implements GameModel.GameListener {
     private GameModel gameModel;
     private FileManager fileManager;
     private GameTimer gameTimer;
-    private Map<Position, BoardCell> playerCells = new HashMap<>();
-    private Map<Position, BoardCell> opponentCells = new HashMap<>();
+    private Map<Position, StackPane> playerCells = new HashMap<>();
+    private Map<Position, StackPane> opponentCells = new HashMap<>();
 
     public void setGameModel(GameModel gameModel) {
         this.gameModel = gameModel;
@@ -50,27 +57,82 @@ public class GameController implements GameModel.GameListener {
         initializeBoard(opponentBoard, opponentCells, false);
 
         setupBoardClickHandlers();
-        updatePlayerBoard();
     }
 
-    private void initializeBoard(GridPane board, Map<Position, BoardCell> cells, boolean showShips) {
+    private void initializeBoard(GridPane board, Map<Position, StackPane> cells, boolean showShips) {
         board.getChildren().clear();
-        cells.clear();
 
         for (int x = 0; x < Board.SIZE; x++) {
             for (int y = 0; y < Board.SIZE; y++) {
                 Position pos = new Position(x, y);
-                BoardCell cell = new BoardCell();
+                StackPane cell = createCell(pos, showShips);
                 cells.put(pos, cell);
                 board.add(cell, x, y);
             }
         }
     }
 
+    private StackPane createCell(Position pos, boolean showShips) {
+        StackPane cell = new StackPane();
+        cell.setPrefSize(CELL_SIZE, CELL_SIZE);
+
+        Rectangle background = new Rectangle(CELL_SIZE, CELL_SIZE);
+        background.setFill(Color.LIGHTBLUE);
+        background.setStroke(Color.BLUE);
+        background.setStrokeWidth(1);
+
+        cell.getChildren().add(background);
+
+        if (showShips) {
+            Ship ship = gameModel.getHumanPlayer().getBoard().getShipAt(pos);
+            if (ship != null) {
+                drawShipSegment(cell, ship, pos);
+            }
+        }
+
+        return cell;
+    }
+
+    private void drawShipSegment(StackPane cell, Ship ship, Position pos) {
+        // Find which segment this position represents
+        int segmentIndex = -1;
+        java.util.List<Position> positions = ship.getAllPositions();
+        for (int i = 0; i < positions.size(); i++) {
+            if (positions.get(i).equals(pos)) {
+                segmentIndex = i;
+                break;
+            }
+        }
+
+        if (segmentIndex >= 0) {
+            String imagePath = ship.getImagePathForSegment(segmentIndex);
+            try {
+                Image image = new Image(Objects.requireNonNull(getClass().getResourceAsStream(imagePath)));
+                ImageView imageView = new ImageView(image);
+                imageView.setFitWidth(CELL_SIZE);
+                imageView.setFitHeight(CELL_SIZE);
+                cell.getChildren().add(imageView);
+
+                // If segment is hit, overlay a hit marker
+                if (ship.isHitAt(pos)) {
+                    Circle hitMarker = new Circle(CELL_SIZE / 4, Color.RED);
+                    hitMarker.setOpacity(0.7);
+                    cell.getChildren().add(hitMarker);
+                }
+            } catch (Exception e) {
+                // Fallback: draw a colored rectangle
+                Rectangle segment = new Rectangle(CELL_SIZE, CELL_SIZE);
+                segment.setFill(ship.isHitAt(pos) ? Color.ORANGE : Color.GRAY);
+                segment.setOpacity(0.7);
+                cell.getChildren().add(segment);
+            }
+        }
+    }
+
     private void setupBoardClickHandlers() {
-        for (Map.Entry<Position, BoardCell> entry : opponentCells.entrySet()) {
+        for (Map.Entry<Position, StackPane> entry : opponentCells.entrySet()) {
             Position pos = entry.getKey();
-            BoardCell cell = entry.getValue();
+            StackPane cell = entry.getValue();
 
             cell.setOnMouseClicked(event -> {
                 if (gameModel.isHumanTurn() && !gameModel.isGameOver()) {
@@ -82,85 +144,103 @@ public class GameController implements GameModel.GameListener {
 
     private void handlePlayerShot(Position pos) {
         if (gameModel.getComputerPlayer().getBoard().hasBeenShot(pos)) {
-            logMessage("¡Ya disparaste aquí!");
+            logMessage("Already shot here!");
             return;
         }
 
         Board.ShotResult result = gameModel.humanShoot(pos);
-        BoardCell cell = opponentCells.get(pos);
 
-        updateCell(cell, result, pos);
+        updateOpponentCell(pos, result);
 
         try {
             fileManager.saveGame(gameModel);
         } catch (IOException e) {
-            logMessage("Error al guardar: " + e.getMessage());
-        }
-
-        updateUI();
-
-        if (!gameModel.isHumanTurn() && !gameModel.isGameOver()) {
-            scheduleComputerTurn();
+            logMessage("Save error: " + e.getMessage());
         }
     }
 
-    private void updateCell(BoardCell cell, Board.ShotResult result, Position pos) {
-        Board board = gameModel.getComputerPlayer().getBoard();
-        Ship ship = board.getShipAt(pos);
+    private void updateOpponentCell(Position pos, Board.ShotResult result) {
+        StackPane cell = opponentCells.get(pos);
 
-        if (ship != null) {
-            cell.setShip(ship);
+        switch (result) {
+            case HIT:
+                addHitMarker(cell);
+                break;
+            case MISS:
+                addMissMarker(cell);
+                break;
+            case SUNK:
+                addSunkMarker(cell);
+                // Mark all positions of the sunk ship
+                Ship sunkShip = gameModel.getComputerPlayer().getBoard().getShipAt(pos);
+                if (sunkShip != null) {
+                    for (Position shipPos : sunkShip.getAllPositions()) {
+                        StackPane shipCell = opponentCells.get(shipPos);
+                        if (shipCell != null) {
+                            addSunkMarker(shipCell);
+                        }
+                    }
+                }
+                break;
         }
-
-        CellState state = board.getCellState(pos);
-        cell.updateState(state);
     }
 
-    private void scheduleComputerTurn() {
-        PauseTransition pause = new PauseTransition(Duration.seconds(1.5));
-        pause.setOnFinished(event -> {
-            gameModel.computerShoot();
-            updatePlayerBoard();
+    private void addHitMarker(StackPane cell) {
+        Circle hit = new Circle(CELL_SIZE / 3, Color.RED);
+        hit.setOpacity(0.7);
+        cell.getChildren().add(hit);
+        logMessage("HIT!");
+    }
 
-            try {
-                fileManager.saveGame(gameModel);
-            } catch (IOException e) {
-                logMessage("Error al guardar: " + e.getMessage());
-            }
+    private void addMissMarker(StackPane cell) {
+        Circle miss = new Circle(CELL_SIZE / 4, Color.WHITE);
+        miss.setOpacity(0.7);
+        cell.getChildren().add(miss);
+        logMessage("MISS");
+    }
 
-            updateUI();
-        });
-        pause.play();
+    private void addSunkMarker(StackPane cell) {
+        // Add a red X over the cell
+        Line line1 = new Line(5, 5, CELL_SIZE - 5, CELL_SIZE - 5);
+        Line line2 = new Line(CELL_SIZE - 5, 5, 5, CELL_SIZE - 5);
+        line1.setStroke(Color.DARKRED);
+        line1.setStrokeWidth(3);
+        line2.setStroke(Color.DARKRED);
+        line2.setStrokeWidth(3);
+
+        cell.getChildren().addAll(line1, line2);
+    }
+
+    private void updateUI() {
+        scoreLabel.setText("Score: " + gameModel.getHumanPlayer().getScore());
+        turnLabel.setText(gameModel.isHumanTurn() ? "YOUR TURN" : "COMPUTER'S TURN");
+        turnLabel.setTextFill(gameModel.isHumanTurn() ? javafx.scene.paint.Color.GREEN : javafx.scene.paint.Color.RED);
+
+        updatePlayerBoard();
     }
 
     private void updatePlayerBoard() {
         Board board = gameModel.getHumanPlayer().getBoard();
 
-        for (Map.Entry<Position, BoardCell> entry : playerCells.entrySet()) {
+        for (Map.Entry<Position, StackPane> entry : playerCells.entrySet()) {
             Position pos = entry.getKey();
-            BoardCell cell = entry.getValue();
+            StackPane cell = entry.getValue();
 
-            Ship ship = board.getShipAt(pos);
-            if (ship != null) {
-                cell.setShip(ship);
+            if (board.hasBeenShot(pos)) {
+                Ship ship = board.getShipAt(pos);
+                if (ship != null) {
+                    // Add hit marker to existing ship
+                    Circle hitMarker = new Circle(CELL_SIZE / 3, Color.RED);
+                    hitMarker.setOpacity(0.7);
+                    cell.getChildren().add(hitMarker);
+                } else {
+                    // Add miss marker
+                    Circle missMarker = new Circle(CELL_SIZE / 4, Color.WHITE);
+                    missMarker.setOpacity(0.7);
+                    cell.getChildren().add(missMarker);
+                }
             }
-
-            CellState state = board.getCellState(pos);
-            cell.updateState(state);
         }
-    }
-
-    private void updateUI() {
-        Platform.runLater(() -> {
-            scoreLabel.setText("Puntuación: " + gameModel.getHumanPlayer().getScore());
-            turnLabel.setText(gameModel.isHumanTurn() ? "TU TURNO" : "TURNO DE LA COMPUTADORA");
-
-            if (gameModel.isGameOver()) {
-                statusLabel.setText("JUEGO TERMINADO");
-            } else {
-                statusLabel.setText("");
-            }
-        });
     }
 
     private void setupAutoSave() {
@@ -168,9 +248,9 @@ public class GameController implements GameModel.GameListener {
         autoSave.setOnFinished(event -> {
             try {
                 fileManager.saveGame(gameModel);
-                logMessage("Juego guardado automáticamente");
+                logMessage("Game auto-saved");
             } catch (IOException e) {
-                logMessage("Error en auto-guardado: " + e.getMessage());
+                logMessage("Auto-save error: " + e.getMessage());
             }
             autoSave.playFromStart();
         });
@@ -178,31 +258,33 @@ public class GameController implements GameModel.GameListener {
     }
 
     private void logMessage(String message) {
-        Platform.runLater(() -> {
-            gameLog.appendText(message + "\n");
-        });
+        gameLog.appendText(message + "\n");
     }
 
     @Override
     public void onGameEvent(String message) {
-        logMessage(message);
+        javafx.application.Platform.runLater(() -> {
+            logMessage(message);
+            updateUI();
+        });
     }
 
     @FXML
     private void handleSave() {
         try {
             fileManager.saveGame(gameModel);
-            logMessage("Juego guardado exitosamente");
+            logMessage("Game saved successfully");
         } catch (IOException e) {
-            logMessage("Error al guardar: " + e.getMessage());
+            logMessage("Save error: " + e.getMessage());
         }
     }
 
     @FXML
     private void handleShowOpponent() {
+        // Show opponent's board (for debugging)
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Tablero del Oponente");
-        alert.setHeaderText("Flota de la Computadora");
+        alert.setTitle("Opponent Board");
+        alert.setHeaderText("Computer's Fleet");
 
         StringBuilder boardText = new StringBuilder();
         Board board = gameModel.getComputerPlayer().getBoard();
@@ -228,7 +310,7 @@ public class GameController implements GameModel.GameListener {
         try {
             fileManager.saveGame(gameModel);
         } catch (IOException e) {
-            // Ignorar error al salir
+            // Ignore exit error
         }
 
         if (gameTimer != null) {

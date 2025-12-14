@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.text.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/17"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.cvc.batalla_naval.controller.GameController">
+
+    <top>
+        <HBox spacing="20" style="-fx-padding: 10; -fx-background-color: #e0f7fa;">
+            <Label fx:id="playerNameLabel" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
+            <Label fx:id="scoreLabel" style="-fx-font-size: 16px;"/>
+            <Label fx:id="turnLabel" style="-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: green;"/>
+            <Label fx:id="statusLabel" style="-fx-font-size: 14px; -fx-text-fill: blue;"/>
+        </HBox>
+    </top>
+
+    <center>
+        <HBox spacing="50" alignment="CENTER">
+            <VBox spacing="10" alignment="CENTER">
+                <Label text="TU FLOTA" style="-fx-font-weight: bold; -fx-font-size: 18px;"/>
+                <GridPane fx:id="playerBoard" hgap="2" vgap="2"/>
+            </VBox>
+
+            <VBox spacing="10" alignment="CENTER">
+                <Label text="FLOTA ENEMIGA" style="-fx-font-weight: bold; -fx-font-size: 18px;"/>
+                <GridPane fx:id="opponentBoard" hgap="2" vgap="2"/>
+            </VBox>
+        </HBox>
+    </center>
+
+    <bottom>
+        <VBox spacing="10" style="-fx-padding: 10;">
+            <Label text="Registro del Juego:" style="-fx-font-weight: bold;"/>
+            <TextArea fx:id="gameLog" prefHeight="100" editable="false"
+                      style="-fx-font-family: 'Monospaced';"/>
+
+            <HBox spacing="10" alignment="CENTER">
+                <Button text="Guardar Juego" onAction="#handleSave"
+                        style="-fx-background-color: #10b981; -fx-text-fill: white;"/>
+                <Button text="Ver Tablero Enemigo" onAction="#handleShowOpponent"
+                        style="-fx-background-color: #8b5cf6; -fx-text-fill: white;"/>
+                <Button text="Salir" onAction="#handleExit"
+                        style="-fx-background-color: #ef4444; -fx-text-fill: white;"/>
+            </HBox>
+        </VBox>
+    </bottom>
+
+</BorderPane>

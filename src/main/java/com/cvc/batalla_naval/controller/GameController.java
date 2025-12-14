@@ -1,327 +1,240 @@
 package com.cvc.batalla_naval.controller;
 
-import com.cvc.batalla_naval.Model.*;
-import com.cvc.batalla_naval.exceptions.InvalidShotException;
-import com.cvc.batalla_naval.patterns.observer.GameEvent;
-import com.cvc.batalla_naval.patterns.observer.GameObserver;
-import com.cvc.batalla_naval.persistence.GamePersistenceManager;
-import com.cvc.batalla_naval.view.components.GameBoard;
+import com.cvc.batalla_naval.model.*;
+import com.cvc.batalla_naval.util.FileManager;
+import com.cvc.batalla_naval.util.GameTimer;
+import com.cvc.batalla_naval.view.BoardCell;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.VBox;
-import javafx.scene.text.Text;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import javafx.scene.layout.GridPane;
+import javafx.util.Duration;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 
-/**
- * Controller for the main game view.
- * Handles gameplay, turns, and board interactions.
- */
-public class GameController implements GameObserver {
-    @FXML private VBox gameContainer;
-    @FXML private HBox boardsContainer;
-    @FXML private VBox playerBoardContainer;
-    @FXML private VBox opponentBoardContainer;
+public class GameController implements GameModel.GameListener {
     @FXML private Label playerNameLabel;
-    @FXML private Label turnLabel;
     @FXML private Label scoreLabel;
-    @FXML private Label shipsRemainingLabel;
-    @FXML private Label opponentShipsLabel;
-    @FXML private ProgressBar progressBar;
+    @FXML private Label turnLabel;
+    @FXML private Label statusLabel;
+    @FXML private GridPane playerBoard;
+    @FXML private GridPane opponentBoard;
     @FXML private TextArea gameLog;
 
     private GameModel gameModel;
-    private MainController mainController;
-    private GameBoard playerBoard;
-    private GameBoard opponentBoard;
-    private GamePersistenceManager persistenceManager;
-
-    private ScheduledExecutorService executorService;
-    private boolean isPlacingShip;
-    private ShipType currentShipType;
-    private Orientation currentOrientation;
-
-    @FXML
-    public void initialize() {
-        persistenceManager = new GamePersistenceManager();
-        executorService = Executors.newSingleThreadScheduledExecutor();
-
-        // Initialize game log
-        gameLog.setEditable(false);
-        gameLog.setWrapText(true);
-    }
+    private FileManager fileManager;
+    private GameTimer gameTimer;
+    private Map<Position, BoardCell> playerCells = new HashMap<>();
+    private Map<Position, BoardCell> opponentCells = new HashMap<>();
 
     public void setGameModel(GameModel gameModel) {
         this.gameModel = gameModel;
-        this.gameModel.addObserver(this);
+        this.gameModel.addListener(this);
+        this.fileManager = new FileManager();
 
         initializeUI();
         updateUI();
 
-        // Auto-save every 30 seconds
-        executorService.scheduleAtFixedRate(this::autoSaveGame, 30, 30, TimeUnit.SECONDS);
-    }
+        gameTimer = new GameTimer();
+        gameTimer.start();
 
-    public void setMainController(MainController mainController) {
-        this.mainController = mainController;
+        setupAutoSave();
     }
 
     private void initializeUI() {
-        // Create player board (shows ships)
-        playerBoard = new GameBoard(true);
-        playerBoardContainer.getChildren().add(playerBoard);
+        playerNameLabel.setText(gameModel.getHumanPlayer().getName());
 
-        // Create opponent board (hides ships)
-        opponentBoard = new GameBoard(false);
-        opponentBoardContainer.getChildren().add(opponentBoard);
+        initializeBoard(playerBoard, playerCells, true);
+        initializeBoard(opponentBoard, opponentCells, false);
 
-        // Set up board click handlers
-        setupBoardHandlers();
-
-        // Update labels
-        playerNameLabel.setText(gameModel.getHumanPlayer().getNickname());
-
-        // Log game start
-        logMessage("=== NUEVA PARTIDA INICIADA ===");
-        logMessage("Jugador: " + gameModel.getHumanPlayer().getNickname());
+        setupBoardClickHandlers();
+        updatePlayerBoard();
     }
 
-    private void setupBoardHandlers() {
-        // Player board click handler (for ship placement during setup)
-        setupPlayerBoardClickHandler();
+    private void initializeBoard(GridPane board, Map<Position, BoardCell> cells, boolean showShips) {
+        board.getChildren().clear();
+        cells.clear();
 
-        // Opponent board click handler (for shooting during battle)
-        setupOpponentBoardClickHandler();
+        for (int x = 0; x < Board.SIZE; x++) {
+            for (int y = 0; y < Board.SIZE; y++) {
+                Position pos = new Position(x, y);
+                BoardCell cell = new BoardCell();
+                cells.put(pos, cell);
+                board.add(cell, x, y);
+            }
+        }
     }
 
-    private void setupPlayerBoardClickHandler() {
-        // During ship placement phase, handle clicks on player board
-        // Implementation depends on specific ship placement UI
-    }
+    private void setupBoardClickHandlers() {
+        for (Map.Entry<Position, BoardCell> entry : opponentCells.entrySet()) {
+            Position pos = entry.getKey();
+            BoardCell cell = entry.getValue();
 
-    private void setupOpponentBoardClickHandler() {
-        // Set up click handler for opponent board cells
-        for (int row = 0; row < 10; row++) {
-            for (int col = 0; col < 10; col++) {
-                Position pos = new Position(row, col);
-                com.battleship.view.components.BoardCell cell = opponentBoard.getCellAt(pos);
-
-                if (cell != null) {
-                    cell.setOnMouseClicked(event -> {
-                        if (gameModel.getCurrentPhase() == GameState.GamePhase.BATTLE &&
-                                gameModel.isHumanTurn() && !gameModel.isGameOver()) {
-                            handlePlayerShot(pos);
-                        }
-                    });
+            cell.setOnMouseClicked(event -> {
+                if (gameModel.isHumanTurn() && !gameModel.isGameOver()) {
+                    handlePlayerShot(pos);
                 }
-            }
+            });
         }
     }
 
-    private void handlePlayerShot(Position position) {
-        try {
-            // Check if position has already been shot
-            if (gameModel.getComputerPlayer().getBoard().hasBeenShot(position)) {
-                logMessage("¡Ya disparaste a esta posición!");
-                return;
-            }
-
-            // Fire shot
-            Board.ShotResult result = gameModel.humanFireShot(position);
-
-            // Update boards
-            updateBoards();
-
-            // Log result
-            String resultText = switch (result) {
-                case HIT -> "¡TOCADO! Has golpeado un barco enemigo.";
-                case MISS -> "Agua. Turno del oponente.";
-                case SUNK -> "¡HUNDIDO! Has destruido un barco enemigo.";
-            };
-
-            logMessage("Disparo en " + position + ": " + resultText);
-
-            // If miss, computer gets a turn
-            if (result == Board.ShotResult.MISS) {
-                scheduleComputerTurn();
-            }
-
-            // Update UI
-            updateUI();
-
-            // Auto-save after each shot
-            autoSaveGame();
-
-        } catch (InvalidShotException e) {
-            logMessage("Error: " + e.getMessage());
-        } catch (Exception e) {
-            logMessage("Error inesperado: " + e.getMessage());
+    private void handlePlayerShot(Position pos) {
+        if (gameModel.getComputerPlayer().getBoard().hasBeenShot(pos)) {
+            logMessage("¡Ya disparaste aquí!");
+            return;
         }
+
+        Board.ShotResult result = gameModel.humanShoot(pos);
+        BoardCell cell = opponentCells.get(pos);
+
+        updateCell(cell, result, pos);
+
+        try {
+            fileManager.saveGame(gameModel);
+        } catch (IOException e) {
+            logMessage("Error al guardar: " + e.getMessage());
+        }
+
+        updateUI();
+
+        if (!gameModel.isHumanTurn() && !gameModel.isGameOver()) {
+            scheduleComputerTurn();
+        }
+    }
+
+    private void updateCell(BoardCell cell, Board.ShotResult result, Position pos) {
+        Board board = gameModel.getComputerPlayer().getBoard();
+        Ship ship = board.getShipAt(pos);
+
+        if (ship != null) {
+            cell.setShip(ship);
+        }
+
+        CellState state = board.getCellState(pos);
+        cell.updateState(state);
     }
 
     private void scheduleComputerTurn() {
-        // Schedule computer turn after a short delay
-        executorService.schedule(() -> {
-            Platform.runLater(this::executeComputerTurn);
-        }, 1, TimeUnit.SECONDS);
-    }
+        PauseTransition pause = new PauseTransition(Duration.seconds(1.5));
+        pause.setOnFinished(event -> {
+            gameModel.computerShoot();
+            updatePlayerBoard();
 
-    private void executeComputerTurn() {
-        try {
-            Position computerShot = gameModel.computerFireShot();
+            try {
+                fileManager.saveGame(gameModel);
+            } catch (IOException e) {
+                logMessage("Error al guardar: " + e.getMessage());
+            }
 
-            // Update boards
-            updateBoards();
-
-            // Log computer's shot
-            CellState state = gameModel.getHumanPlayer().getBoard().getCellState(computerShot);
-            String result = (state == CellState.HIT || state == CellState.SUNK) ?
-                    "¡La computadora te ha golpeado!" : "La computadora disparó al agua.";
-
-            logMessage("Computadora dispara en " + computerShot + ": " + result);
-
-            // Update UI
             updateUI();
-
-            // Auto-save
-            autoSaveGame();
-
-        } catch (Exception e) {
-            logMessage("Error en turno de computadora: " + e.getMessage());
-        }
+        });
+        pause.play();
     }
 
-    private void updateBoards() {
-        playerBoard.updateFromBoard(gameModel.getHumanPlayer().getBoard(), true);
-        opponentBoard.updateFromBoard(gameModel.getComputerPlayer().getBoard(), false);
+    private void updatePlayerBoard() {
+        Board board = gameModel.getHumanPlayer().getBoard();
+
+        for (Map.Entry<Position, BoardCell> entry : playerCells.entrySet()) {
+            Position pos = entry.getKey();
+            BoardCell cell = entry.getValue();
+
+            Ship ship = board.getShipAt(pos);
+            if (ship != null) {
+                cell.setShip(ship);
+            }
+
+            CellState state = board.getCellState(pos);
+            cell.updateState(state);
+        }
     }
 
     private void updateUI() {
         Platform.runLater(() -> {
-            // Update score
-            scoreLabel.setText(String.valueOf(gameModel.getHumanPlayer().getScore()));
+            scoreLabel.setText("Puntuación: " + gameModel.getHumanPlayer().getScore());
+            turnLabel.setText(gameModel.isHumanTurn() ? "TU TURNO" : "TURNO DE LA COMPUTADORA");
 
-            // Update ships remaining
-            shipsRemainingLabel.setText(
-                    gameModel.getHumanPlayer().getBoard().getRemainingShips() + "/10"
-            );
-
-            opponentShipsLabel.setText(
-                    gameModel.getComputerPlayer().getBoard().getRemainingShips() + "/10"
-            );
-
-            // Update turn indicator
             if (gameModel.isGameOver()) {
-                turnLabel.setText("FIN DEL JUEGO");
-                turnLabel.setStyle("-fx-text-fill: red; -fx-font-weight: bold;");
-            } else if (gameModel.isHumanTurn()) {
-                turnLabel.setText("TU TURNO");
-                turnLabel.setStyle("-fx-text-fill: green; -fx-font-weight: bold;");
+                statusLabel.setText("JUEGO TERMINADO");
             } else {
-                turnLabel.setText("TURNO DE LA COMPUTADORA");
-                turnLabel.setStyle("-fx-text-fill: orange; -fx-font-weight: bold;");
+                statusLabel.setText("");
             }
-
-            // Update progress bar (ships sunk)
-            double progress = (10 - gameModel.getComputerPlayer().getBoard().getRemainingShips()) / 10.0;
-            progressBar.setProgress(progress);
         });
     }
 
-    private void autoSaveGame() {
-        if (gameModel != null) {
-            persistenceManager.autoSave(gameModel.getGameState());
-        }
+    private void setupAutoSave() {
+        PauseTransition autoSave = new PauseTransition(Duration.seconds(30));
+        autoSave.setOnFinished(event -> {
+            try {
+                fileManager.saveGame(gameModel);
+                logMessage("Juego guardado automáticamente");
+            } catch (IOException e) {
+                logMessage("Error en auto-guardado: " + e.getMessage());
+            }
+            autoSave.playFromStart();
+        });
+        autoSave.play();
     }
 
     private void logMessage(String message) {
         Platform.runLater(() -> {
-            String timestamp = java.time.LocalTime.now().format(
-                    java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")
-            );
-            gameLog.appendText("[" + timestamp + "] " + message + "\n");
-
-            // Auto-scroll to bottom
-            gameLog.setScrollTop(Double.MAX_VALUE);
+            gameLog.appendText(message + "\n");
         });
-    }
-
-    @FXML
-    private void handleRotateShip() {
-        if (isPlacingShip && gameModel.getCurrentPhase() == GameState.GamePhase.SHIP_PLACEMENT) {
-            currentOrientation = (currentOrientation == Orientation.HORIZONTAL) ?
-                    Orientation.VERTICAL : Orientation.HORIZONTAL;
-            logMessage("Orientación cambiada a: " +
-                    (currentOrientation == Orientation.HORIZONTAL ? "Horizontal" : "Vertical"));
-
-            // Update board highlights
-            playerBoard.highlightValidPositions(currentShipType, currentOrientation);
-        }
-    }
-
-    @FXML
-    private void handleCancelPlacement() {
-        if (isPlacingShip) {
-            isPlacingShip = false;
-            playerBoard.clearHighlights();
-            logMessage("Colocación cancelada.");
-        }
-    }
-
-    @FXML
-    private void handleShowOpponentBoard() {
-        if (mainController != null) {
-            mainController.handleShowOpponentBoard();
-        }
-    }
-
-    @FXML
-    private void handleSaveGame() {
-        if (mainController != null) {
-            mainController.handleSaveGame();
-        }
     }
 
     @Override
-    public void update(GameEvent event) {
-        Platform.runLater(() -> {
-            switch (event.getType()) {
-                case GAME_OVER:
-                    logMessage("=== FIN DEL JUEGO ===");
-                    updateUI();
-                    break;
-
-                case TURN_CHANGED:
-                    logMessage("--- Cambio de turno ---");
-                    updateUI();
-                    break;
-
-                case SHIP_SUNK:
-                    logMessage("¡BARCO HUNDIDO! +500 puntos");
-                    break;
-
-                case ERROR_OCCURRED:
-                    logMessage("ERROR: " + event.getData());
-                    break;
-            }
-        });
+    public void onGameEvent(String message) {
+        logMessage(message);
     }
 
     @FXML
-    public void cleanup() {
-        // Clean up resources
-        if (executorService != null && !executorService.isShutdown()) {
-            executorService.shutdown();
-            try {
-                if (!executorService.awaitTermination(5, TimeUnit.SECONDS)) {
-                    executorService.shutdownNow();
-                }
-            } catch (InterruptedException e) {
-                executorService.shutdownNow();
-            }
+    private void handleSave() {
+        try {
+            fileManager.saveGame(gameModel);
+            logMessage("Juego guardado exitosamente");
+        } catch (IOException e) {
+            logMessage("Error al guardar: " + e.getMessage());
         }
+    }
+
+    @FXML
+    private void handleShowOpponent() {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle("Tablero del Oponente");
+        alert.setHeaderText("Flota de la Computadora");
+
+        StringBuilder boardText = new StringBuilder();
+        Board board = gameModel.getComputerPlayer().getBoard();
+
+        for (int y = 0; y < Board.SIZE; y++) {
+            for (int x = 0; x < Board.SIZE; x++) {
+                Position pos = new Position(x, y);
+                if (board.getShipAt(pos) != null) {
+                    boardText.append("S ");
+                } else {
+                    boardText.append(". ");
+                }
+            }
+            boardText.append("\n");
+        }
+
+        alert.setContentText(boardText.toString());
+        alert.showAndWait();
+    }
+
+    @FXML
+    private void handleExit() {
+        try {
+            fileManager.saveGame(gameModel);
+        } catch (IOException e) {
+            // Ignorar error al salir
+        }
+
+        if (gameTimer != null) {
+            gameTimer.stopTimer();
+        }
+
+        System.exit(0);
     }
 }

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.text.*?>
+
+<VBox alignment="CENTER" spacing="20" xmlns="http://javafx.com/javafx/17"
+      xmlns:fx="http://javafx.com/fxml" fx:controller="com.cvc.batalla_naval.controller.MainController">
+
+    <Text text="BATALLA NAVAL" style="-fx-font-size: 48px; -fx-font-weight: bold; -fx-fill: linear-gradient(to right, #1e3a8a, #3b82f6);"/>
+
+    <VBox spacing="10" alignment="CENTER">
+        <Label text="Ingresa tu nombre:" style="-fx-font-size: 16px;"/>
+        <TextField fx:id="playerNameField" promptText="Tu nombre" prefWidth="200"/>
+    </VBox>
+
+    <VBox spacing="10" alignment="CENTER">
+        <Button fx:id="startButton" text="Nuevo Juego" onAction="#handleStart"
+                style="-fx-font-size: 16px; -fx-padding: 10 20; -fx-background-color: #3b82f6; -fx-text-fill: white;"/>
+
+        <Button fx:id="loadButton" text="Continuar Juego" onAction="#handleLoad"
+                style="-fx-font-size: 16px; -fx-padding: 10 20; -fx-background-color: #10b981; -fx-text-fill: white;"/>
+    </VBox>
+
+</VBox>

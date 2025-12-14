@@ -41,6 +41,11 @@ public class GameController implements GameModel.GameListener {
         this.gameModel.addListener(this);
         this.fileManager = new FileManager();
 
+        System.out.println("DEBUG: Human ships: " +
+                gameModel.getHumanPlayer().getBoard().getShips().size());
+        System.out.println("DEBUG: Computer ships: " +
+                gameModel.getComputerPlayer().getBoard().getShips().size());
+
         initializeUI();
         updateUI();
 
@@ -48,15 +53,39 @@ public class GameController implements GameModel.GameListener {
         gameTimer.start();
 
         setupAutoSave();
+
+        logMessage("Game started! You have " +
+                gameModel.getHumanPlayer().getBoard().getShips().size() + " ships.");
+        logMessage("Computer has " +
+                gameModel.getComputerPlayer().getBoard().getShips().size() + " ships.");
     }
 
     private void initializeUI() {
         playerNameLabel.setText(gameModel.getHumanPlayer().getName());
 
+        showShipDebugInfo();
+
         initializeBoard(playerBoard, playerCells, true);
         initializeBoard(opponentBoard, opponentCells, false);
 
         setupBoardClickHandlers();
+    }
+    private void showShipDebugInfo() {
+        System.out.println("=== HUMAN SHIPS ===");
+        for (Ship ship : gameModel.getHumanPlayer().getBoard().getShips()) {
+            System.out.println("Type: " + ship.getType() +
+                    ", Start: " + ship.getStart() +
+                    ", Orientation: " + ship.getOrientation() +
+                    ", Positions: " + ship.getAllPositions());
+        }
+
+        System.out.println("=== COMPUTER SHIPS ===");
+        for (Ship ship : gameModel.getComputerPlayer().getBoard().getShips()) {
+            System.out.println("Type: " + ship.getType() +
+                    ", Start: " + ship.getStart() +
+                    ", Orientation: " + ship.getOrientation() +
+                    ", Positions: " + ship.getAllPositions());
+        }
     }
 
     private void initializeBoard(GridPane board, Map<Position, StackPane> cells, boolean showShips) {
@@ -75,16 +104,22 @@ public class GameController implements GameModel.GameListener {
     private StackPane createCell(Position pos, boolean showShips) {
         StackPane cell = new StackPane();
         cell.setPrefSize(CELL_SIZE, CELL_SIZE);
-
+// fondo de agua
         Rectangle background = new Rectangle(CELL_SIZE, CELL_SIZE);
         background.setFill(Color.LIGHTBLUE);
         background.setStroke(Color.BLUE);
         background.setStrokeWidth(1);
 
         cell.getChildren().add(background);
-
+// si es el tablero del jugador y hay un barco, mostrarlo. porfavor porfavor porfavor por
         if (showShips) {
-            Ship ship = gameModel.getHumanPlayer().getBoard().getShipAt(pos);
+            Ship ship = null;
+            if (playerCells == this.playerCells) {
+                ship = gameModel.getHumanPlayer().getBoard().getShipAt(pos);
+            } else {
+                ship = gameModel.getComputerPlayer().getBoard().getShipAt(pos);
+            }
+
             if (ship != null) {
                 drawShipSegment(cell, ship, pos);
             }
@@ -108,28 +143,35 @@ public class GameController implements GameModel.GameListener {
             String imagePath = ship.getImagePathForSegment(segmentIndex);
             try {
                 Image image = new Image(Objects.requireNonNull(getClass().getResourceAsStream(imagePath)));
+                if (image.isError()) {
+                    throw new Exception("Image load error");
+                }
                 ImageView imageView = new ImageView(image);
                 imageView.setFitWidth(CELL_SIZE);
                 imageView.setFitHeight(CELL_SIZE);
                 cell.getChildren().add(imageView);
 
-                // If segment is hit, overlay a hit marker
-                if (ship.isHitAt(pos)) {
-                    Circle hitMarker = new Circle(CELL_SIZE / 4, Color.RED);
-                    hitMarker.setOpacity(0.7);
-                    cell.getChildren().add(hitMarker);
-                }
+
+                System.out.println("Loaded ship image: " + imagePath);
             } catch (Exception e) {
-                // Fallback: draw a colored rectangle
+                // Fallback: dibuja un rectángulo de color
+                System.err.println("Failed to load image: " + imagePath + ", using fallback");
                 Rectangle segment = new Rectangle(CELL_SIZE, CELL_SIZE);
                 segment.setFill(ship.isHitAt(pos) ? Color.ORANGE : Color.GRAY);
                 segment.setOpacity(0.7);
                 cell.getChildren().add(segment);
             }
+
+            // Si el segmento está golpeado, añade un marcador
+            if (ship.isHitAt(pos)) {
+                Circle hitMarker = new Circle(CELL_SIZE / 4, Color.RED);
+                hitMarker.setOpacity(0.7);
+                cell.getChildren().add(hitMarker);
+            }
         }
     }
 
-    private void setupBoardClickHandlers() {
+        private void setupBoardClickHandlers() {
         for (Map.Entry<Position, StackPane> entry : opponentCells.entrySet()) {
             Position pos = entry.getKey();
             StackPane cell = entry.getValue();

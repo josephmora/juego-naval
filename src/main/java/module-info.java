@@ -8,6 +8,8 @@ module com.cvc.batalla_naval {
     opens com.cvc.batalla_naval.view to javafx.fxml;
     opens com.cvc.batalla_naval.model to javafx.fxml;
 
+    opens com.cvc.batalla_naval.images to javafx.graphics;
+
 
 
     // Exporta los paquetes que necesitan ser accesibles desde otros módulos

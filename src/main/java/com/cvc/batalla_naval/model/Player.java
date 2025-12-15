@@ -1,8 +1,13 @@
 package com.cvc.batalla_naval.model;
 
+import java.io.Serial;
+import java.io.Serializable;
 import java.util.*;
 
-public class Player {
+public class Player implements Serializable {
+    @Serial
+    private static final long serialVersionUID = 1L;
+
     private final String name;
     private final Board board;
     private int score;

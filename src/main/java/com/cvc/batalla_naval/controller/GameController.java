@@ -22,13 +22,20 @@ import java.util.Objects;
 public class GameController implements GameModel.GameListener {
     private static final int CELL_SIZE = 40;
 
-    @FXML private Label playerNameLabel;
-    @FXML private Label scoreLabel;
-    @FXML private Label turnLabel;
-    @FXML private Label statusLabel;
-    @FXML private GridPane playerBoard;
-    @FXML private GridPane opponentBoard;
-    @FXML private TextArea gameLog;
+    @FXML
+    private Label playerNameLabel;
+    @FXML
+    private Label scoreLabel;
+    @FXML
+    private Label turnLabel;
+    @FXML
+    private Label statusLabel;
+    @FXML
+    private GridPane playerBoard;
+    @FXML
+    private GridPane opponentBoard;
+    @FXML
+    private TextArea gameLog;
 
     private GameModel gameModel;
     private FileManager fileManager;
@@ -65,11 +72,12 @@ public class GameController implements GameModel.GameListener {
 
         showShipDebugInfo();
 
-        initializeBoard(playerBoard, playerCells, true);
-        initializeBoard(opponentBoard, opponentCells, false);
+        initializeBoard(playerBoard, playerCells, true, true);
+        initializeBoard(opponentBoard, opponentCells, false, false);
 
         setupBoardClickHandlers();
     }
+
     private void showShipDebugInfo() {
         System.out.println("=== HUMAN SHIPS ===");
         for (Ship ship : gameModel.getHumanPlayer().getBoard().getShips()) {
@@ -88,33 +96,35 @@ public class GameController implements GameModel.GameListener {
         }
     }
 
-    private void initializeBoard(GridPane board, Map<Position, StackPane> cells, boolean showShips) {
+    private void initializeBoard(GridPane board, Map<Position, StackPane> cells, boolean isHumanBoard,
+            boolean showShips) {
         board.getChildren().clear();
 
         for (int x = 0; x < Board.SIZE; x++) {
             for (int y = 0; y < Board.SIZE; y++) {
                 Position pos = new Position(x, y);
-                StackPane cell = createCell(pos, showShips);
+                StackPane cell = createCell(pos, isHumanBoard, showShips);
                 cells.put(pos, cell);
                 board.add(cell, x, y);
             }
         }
     }
 
-    private StackPane createCell(Position pos, boolean showShips) {
+    private StackPane createCell(Position pos, boolean isHumanBoard, boolean showShips) {
         StackPane cell = new StackPane();
         cell.setPrefSize(CELL_SIZE, CELL_SIZE);
-// fondo de agua
+        // fondo de agua
         Rectangle background = new Rectangle(CELL_SIZE, CELL_SIZE);
         background.setFill(Color.LIGHTBLUE);
         background.setStroke(Color.BLUE);
         background.setStrokeWidth(1);
 
         cell.getChildren().add(background);
-// si es el tablero del jugador y hay un barco, mostrarlo. porfavor porfavor porfavor por
+        // si es el tablero del jugador y hay un barco, mostrarlo. porfavor porfavor
+        // porfavor por
         if (showShips) {
             Ship ship = null;
-            if (playerCells == this.playerCells) {
+            if (isHumanBoard) {
                 ship = gameModel.getHumanPlayer().getBoard().getShipAt(pos);
             } else {
                 ship = gameModel.getComputerPlayer().getBoard().getShipAt(pos);
@@ -151,7 +161,6 @@ public class GameController implements GameModel.GameListener {
                 imageView.setFitHeight(CELL_SIZE);
                 cell.getChildren().add(imageView);
 
-
                 System.out.println("Loaded ship image: " + imagePath);
             } catch (Exception e) {
                 // Fallback: dibuja un rectángulo de color
@@ -171,7 +180,7 @@ public class GameController implements GameModel.GameListener {
         }
     }
 
-        private void setupBoardClickHandlers() {
+    private void setupBoardClickHandlers() {
         for (Map.Entry<Position, StackPane> entry : opponentCells.entrySet()) {
             Position pos = entry.getKey();
             StackPane cell = entry.getValue();
@@ -308,6 +317,12 @@ public class GameController implements GameModel.GameListener {
         javafx.application.Platform.runLater(() -> {
             logMessage(message);
             updateUI();
+
+            if (!gameModel.isHumanTurn() && !gameModel.isGameOver()) {
+                PauseTransition pause = new PauseTransition(Duration.seconds(1));
+                pause.setOnFinished(e -> gameModel.computerShoot());
+                pause.play();
+            }
         });
     }
 

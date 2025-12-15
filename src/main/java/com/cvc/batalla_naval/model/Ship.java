@@ -23,8 +23,13 @@ public class Ship implements Serializable {
             this.imageName = imageName;
         }
 
-        public int getSize() { return size; }
-        public String getImageName() { return imageName; }
+        public int getSize() {
+            return size;
+        }
+
+        public String getImageName() {
+            return imageName;
+        }
     }
 
     public enum Orientation {
@@ -33,10 +38,10 @@ public class Ship implements Serializable {
     }
 
     public enum Direction {
-        LEFT_TO_RIGHT,  // I_D
-        RIGHT_TO_LEFT,  // D_I
-        TOP_TO_BOTTOM,  // I_D (vertical)
-        BOTTOM_TO_TOP   // D_I (vertical)
+        LEFT_TO_RIGHT, // I_D
+        RIGHT_TO_LEFT, // D_I
+        TOP_TO_BOTTOM, // I_D (vertical)
+        BOTTOM_TO_TOP // D_I (vertical)
     }
 
     private final Type type;
@@ -119,6 +124,7 @@ public class Ship implements Serializable {
 
     /**
      * Gets the image path for a specific segment of the ship
+     * 
      * @param segmentIndex 0-based index of the segment
      * @return Path to the image for that segment
      */
@@ -132,7 +138,7 @@ public class Ship implements Serializable {
         if (orientation == Orientation.HORIZONTAL) {
             directionCode = (direction == Direction.LEFT_TO_RIGHT) ? "I_D" : "D_I";
         } else {
-            directionCode = (direction == Direction.TOP_TO_BOTTOM) ? "I_D" : "D_I";
+            directionCode = (direction == Direction.TOP_TO_BOTTOM) ? "S_I" : "I_S";
         }
 
         // Calculate which part number to use (considering direction)
@@ -143,7 +149,8 @@ public class Ship implements Serializable {
             partNumber = type.getSize() - segmentIndex;
         }
 
-        return "/images/" + type.getImageName() + "_" +
+        // Recurso real vive bajo /com/cvc/batalla_naval/images/
+        return "/com/cvc/batalla_naval/images/" + type.getImageName() + "_" +
                 (orientation == Orientation.HORIZONTAL ? "H" : "V") + "_" +
                 directionCode + "/" + partNumber + ".png";
     }
@@ -160,10 +167,22 @@ public class Ship implements Serializable {
     }
 
     // Getters
-    public Type getType() { return type; }
-    public Position getStart() { return start; }
-    public Orientation getOrientation() { return orientation; }
-    public Direction getDirection() { return direction; }
+    public Type getType() {
+        return type;
+    }
+
+    public Position getStart() {
+        return start;
+    }
+
+    public Orientation getOrientation() {
+        return orientation;
+    }
+
+    public Direction getDirection() {
+        return direction;
+    }
+
     public boolean isHitAt(Position pos) {
         int index = getSegmentIndex(pos);
         return index >= 0 && index < hits.size() && hits.get(index);

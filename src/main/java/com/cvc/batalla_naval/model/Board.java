@@ -1,8 +1,13 @@
 package com.cvc.batalla_naval.model;
 
+import java.io.Serial;
+import java.io.Serializable;
 import java.util.*;
 
-public class Board {
+public class Board implements Serializable {
+    @Serial
+    private static final long serialVersionUID = 1L;
+
     public static final int SIZE = 10;
 
     private final List<Ship> ships = new ArrayList<>();
@@ -10,8 +15,16 @@ public class Board {
     private final Map<Position, Ship> positionToShip = new HashMap<>();
 
     public boolean placeShip(Ship ship) {
+        List<Position> positions;
+        try {
+            positions = ship.getAllPositions();
+        } catch (IllegalArgumentException e) {
+            // Alguna coordenada quedó fuera del tablero
+            return false;
+        }
+
         // Check bounds
-        for (Position pos : ship.getAllPositions()) {
+        for (Position pos : positions) {
             if (pos.getX() < 0 || pos.getX() >= SIZE ||
                     pos.getY() < 0 || pos.getY() >= SIZE) {
                 return false;
@@ -19,7 +32,7 @@ public class Board {
         }
 
         // Check overlap
-        for (Position pos : ship.getAllPositions()) {
+        for (Position pos : positions) {
             if (positionToShip.containsKey(pos)) {
                 return false;
             }
@@ -27,13 +40,13 @@ public class Board {
 
         // Place ship
         ships.add(ship);
-        for (Position pos : ship.getAllPositions()) {
+        for (Position pos : positions) {
             positionToShip.put(pos, ship);
         }
 
         System.out.println("Ship placed: " + ship.getType() + " at " + ship.getStart() +
                 ", orientation: " + ship.getOrientation() +
-                ", positions: " + ship.getAllPositions().size());
+                ", positions: " + positions.size());
         return true;
     }
 

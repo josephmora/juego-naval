@@ -14,7 +14,7 @@ public class GameModel implements Serializable {
     private ComputerPlayer computerPlayer;
     private boolean humanTurn;
     private boolean gameOver;
-    private final List<GameListener> listeners;
+    private transient final List<GameListener> listeners;
 
     public GameModel(String playerName) {
         this.humanPlayer = new Player(playerName);
@@ -39,16 +39,14 @@ public class GameModel implements Serializable {
                 while (!placed && attempts < 100) {
                     int x = random.nextInt(Board.SIZE);
                     int y = random.nextInt(Board.SIZE);
-                    Ship.Orientation orientation = random.nextBoolean() ?
-                            Ship.Orientation.HORIZONTAL : Ship.Orientation.VERTICAL;
+                    Ship.Orientation orientation = random.nextBoolean() ? Ship.Orientation.HORIZONTAL
+                            : Ship.Orientation.VERTICAL;
 
                     Ship.Direction direction;
                     if (orientation == Ship.Orientation.HORIZONTAL) {
-                        direction = random.nextBoolean() ?
-                                Ship.Direction.LEFT_TO_RIGHT : Ship.Direction.RIGHT_TO_LEFT;
+                        direction = random.nextBoolean() ? Ship.Direction.LEFT_TO_RIGHT : Ship.Direction.RIGHT_TO_LEFT;
                     } else {
-                        direction = random.nextBoolean() ?
-                                Ship.Direction.TOP_TO_BOTTOM : Ship.Direction.BOTTOM_TO_TOP;
+                        direction = random.nextBoolean() ? Ship.Direction.TOP_TO_BOTTOM : Ship.Direction.BOTTOM_TO_TOP;
                     }
 
                     try {
@@ -72,11 +70,16 @@ public class GameModel implements Serializable {
 
     private int getShipCount(Ship.Type type) {
         switch (type) {
-            case PORTAAVIONES: return 1;
-            case SUBMARINO: return 2;
-            case DESTRUCTOR: return 3;
-            case FRAGATA: return 4;
-            default: return 0;
+            case PORTAAVIONES:
+                return 1;
+            case SUBMARINO:
+                return 2;
+            case DESTRUCTOR:
+                return 3;
+            case FRAGATA:
+                return 4;
+            default:
+                return 0;
         }
     }
 
@@ -84,7 +87,7 @@ public class GameModel implements Serializable {
      * Coloca un barco para el jugador humano.
      */
     public boolean placeHumanShip(Ship.Type type, Position position,
-                                  Ship.Orientation orientation, Ship.Direction direction) {
+            Ship.Orientation orientation, Ship.Direction direction) {
         try {
             Ship ship = new Ship(type, position, orientation, direction);
             return humanPlayer.placeShip(ship);
@@ -117,15 +120,11 @@ public class GameModel implements Serializable {
         Board.ShotResult result = computerPlayer.shoot(humanPlayer, shot);
 
         notifyListeners("Computadora dispara en " + shot + ": " +
-                (result == Board.ShotResult.MISS ? "AGUA" :
-                        result == Board.ShotResult.HIT ? "TOCADO" : "HUNDIDO"));
+                (result == Board.ShotResult.MISS ? "AGUA" : result == Board.ShotResult.HIT ? "TOCADO" : "HUNDIDO"));
 
         if (result == Board.ShotResult.MISS) {
             humanTurn = true;
             notifyListeners("Tu turno");
-        } else {
-            // La computadora sigue disparando
-            computerShoot();
         }
 
         checkGameOver();
@@ -153,10 +152,21 @@ public class GameModel implements Serializable {
     }
 
     // Getters
-    public Player getHumanPlayer() { return humanPlayer; }
-    public ComputerPlayer getComputerPlayer() { return computerPlayer; }
-    public boolean isHumanTurn() { return humanTurn; }
-    public boolean isGameOver() { return gameOver; }
+    public Player getHumanPlayer() {
+        return humanPlayer;
+    }
+
+    public ComputerPlayer getComputerPlayer() {
+        return computerPlayer;
+    }
+
+    public boolean isHumanTurn() {
+        return humanTurn;
+    }
+
+    public boolean isGameOver() {
+        return gameOver;
+    }
 
     public interface GameListener {
         void onGameEvent(String message);
